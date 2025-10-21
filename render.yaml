@@ -1,0 +1,81 @@
+services:
+  - type: web
+    name: fastapi-backend
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true
+    healthCheckPath: /health  # ✅ makes container health visible
+    buildFilter:
+      paths: ["Dockerfile", "requirements.txt", "app/", "*.py"]
+    envVars:
+      - key: REDISS_URL
+        fromService:
+          name: redis
+          property: connectionString
+      - key: DJANGO_API_URL
+        value: https://agrosight-backend.onrender.com
+      - key: ENVIRONMENT
+        value: production
+      # 🔐 Secrets (sync=false → managed in dashboard UI)
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_NUMBER
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: HF_API_TOKEN
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: MAX_MEDIA
+        value: "3"
+
+  - type: worker
+    name: celery-worker
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    startCommand: celery -A celery_worker.celery_app worker --loglevel=info --concurrency=2 -Q insights
+    buildFilter:
+      paths: ["Dockerfile", "requirements.txt", "app/", "*.py"]
+    envVars:
+      - key: REDISS_URL
+        fromService:
+          name: redis
+          property: connectionString
+      - key: DJANGO_API_URL
+        value: https://agrosightai-backend.onrender.com/diagnosis
+      - key: ENVIRONMENT
+        value: production
+      # 🔐 Secrets
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_NUMBER
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: HF_API_TOKEN
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+
+databases:
+  - name: redis
+    plan: free

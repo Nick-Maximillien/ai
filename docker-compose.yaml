@@ -1,0 +1,44 @@
+services:
+  fastapi_backend:
+    build: .
+    container_name: fastapi_backend
+    # ✅ Run FastAPI directly
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --timeout-keep-alive 120
+    volumes:
+      - .:/app
+      - ./app/yolo/models/best.pt:/app/app/yolo/models/best.pt:ro
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  celery_worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A celery_worker.celery_app worker --loglevel=info --concurrency=2 -Q insights
+    volumes:
+      - .:/app
+      - ./app/yolo/models/best.pt:/app/app/yolo/models/best.pt:ro
+    env_file:
+      - .env
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
